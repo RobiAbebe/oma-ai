@@ -2,8 +2,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import type { Box } from "./geometry";
 
 export type WindowBox = Box & { title: string; class: string };
-export type Theme = { mode: string; colors: Record<string, string>; radius: number };
-export type OpenInfo = { session: number; width: number; height: number; windows: WindowBox[]; theme: Theme };
+export type OpenInfo = { session: number; width: number; height: number; windows: WindowBox[] };
 export type ClaudeEvent = { session: number; kind: "delta" | "done" | "error" | "exit"; text: string };
 export type Turn = { role: "user" | "assistant"; text: string; error?: boolean };
 

@@ -20,6 +20,7 @@ export function AnswerCard({ turns, streaming, at, width, maxHeight, onSize, onS
   const body = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const last = [...turns].reverse().find((t) => t.role === "assistant" && !t.error);
+  const waiting = streaming && !turns[turns.length - 1]?.text;
 
   useEffect(() => {
     const el = ref.current;
@@ -30,54 +31,64 @@ export function AnswerCard({ turns, streaming, at, width, maxHeight, onSize, onS
   }, [onSize]);
 
   useEffect(() => {
-    body.current?.scrollTo({ top: body.current.scrollHeight });
+    body.current?.scrollTo({ top: body.current.scrollHeight, behavior: "smooth" });
   }, [turns]);
 
   const copy = async () => {
     if (!last) return;
     await api.copy(last.text);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1200);
+    setTimeout(() => setCopied(false), 1400);
   };
 
   return (
     <div
       ref={ref}
-      className="card absolute flex flex-col"
+      className="card glass absolute flex flex-col overflow-hidden"
       style={{ left: at.x, top: at.y, width, maxHeight }}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div ref={body} className="overflow-y-auto px-4 pt-3 pb-2">
-        {turns.map((t, i) =>
-          t.role === "user" ? (
-            <div key={i} className="question">{t.text}</div>
-          ) : (
-            <div key={i} className={t.error ? "error md" : "md"}>
-              {t.text ? (
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    a: ({ href, children }) => (
-                      <a href={href} onClick={(e) => { e.preventDefault(); if (href) api.openUrl(href); }}>{children}</a>
-                    ),
-                  }}
-                >
-                  {t.text}
-                </ReactMarkdown>
-              ) : (
-                streaming && i === turns.length - 1 && <span className="thinking" aria-label="Thinking" />
-              )}
-            </div>
-          ),
-        )}
+      <div className="card-head flex items-center gap-2.5 py-2 pr-2 pl-4">
+        <span className={streaming ? "orb busy" : "orb"} aria-hidden />
+        <span className="card-title">Oma AI</span>
+        <span className={waiting ? "card-status shimmer" : "card-status"}>
+          {waiting ? "Looking…" : streaming ? "Answering…" : ""}
+        </span>
+        <div className="ml-auto flex items-center gap-0.5">
+          <button className="icon-btn" onClick={onSave} title="Save note" aria-label="Save note" disabled={streaming}>
+            <NotebookPen size={15} />
+          </button>
+          <button
+            className={copied ? "icon-btn done" : "icon-btn"}
+            onClick={copy}
+            title="Copy answer"
+            aria-label="Copy answer"
+            disabled={!last || streaming}
+          >
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+          </button>
+        </div>
       </div>
-      <div className="flex items-center justify-end gap-1 px-2 pb-2">
-        <button className="icon-btn" onClick={onSave} title="Save note" disabled={streaming}>
-          <NotebookPen size={15} />
-        </button>
-        <button className="icon-btn" onClick={copy} title="Copy answer" disabled={!last}>
-          {copied ? <Check size={15} /> : <Copy size={15} />}
-        </button>
+      <div ref={body} className="card-body overflow-y-auto px-4 pt-3.5 pb-4">
+        {turns.map((t, i) => {
+          if (t.role === "user") return <div key={i} className="question turn">{t.text}</div>;
+          const live = streaming && i === turns.length - 1;
+          if (!t.text) return live ? <div key={i} className="dots" aria-label="Thinking"><span /><span /><span /></div> : null;
+          return (
+            <div key={i} className={`md turn${t.error ? " error" : ""}${live ? " streaming" : ""}`}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  a: ({ href, children }) => (
+                    <a href={href} onClick={(e) => { e.preventDefault(); if (href) api.openUrl(href); }}>{children}</a>
+                  ),
+                }}
+              >
+                {t.text}
+              </ReactMarkdown>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -122,17 +122,6 @@ pub fn windows(mon: &Monitor) -> Vec<WindowBox> {
         .unwrap_or_default()
 }
 
-/// Hyprland's window rounding, so the overlay's cards match the desktop.
-pub fn rounding() -> i64 {
-    Command::new("hyprctl")
-        .args(["getoption", "decoration:rounding", "-j"])
-        .output()
-        .ok()
-        .and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok())
-        .and_then(|v| v.get("int").and_then(|i| i.as_i64()))
-        .unwrap_or(0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

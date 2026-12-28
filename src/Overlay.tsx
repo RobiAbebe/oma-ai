@@ -1,16 +1,16 @@
 // The whole overlay: frozen screenshot, selection layer, ask bar and answer
 // card. One "session" per open; events from older sessions are ignored.
 import { listen } from "@tauri-apps/api/event";
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnswerCard } from "./AnswerCard";
 import { type Action, AskBar, type AskBarHandle } from "./AskBar";
 import { type Box, placeCard, toPx } from "./lib/geometry";
 import { api, type ClaudeEvent, type OpenInfo, shotUrl, type Turn } from "./lib/ipc";
-import { applyTheme } from "./lib/theme";
 import { Selection } from "./Selection";
 
-const CARD_W = 440;
-const BOTTOM = 150; // room kept for the ask bar and chips
+const CARD_W = 460;
+const BOTTOM = 160; // room kept for the ask bar and chips
 
 const PROMPTS: Partial<Record<Action, string>> = {
   explain: "Explain this.",
@@ -53,7 +53,6 @@ export function Overlay() {
     const un = [
       listen<OpenInfo>("oma-ai://open", (e) => {
         reset();
-        applyTheme(e.payload.theme);
         setInfo(e.payload);
       }),
       listen("oma-ai://closed", () => {
@@ -190,7 +189,7 @@ export function Overlay() {
           input.current?.focus();
         }}
       />
-      <div className="edge-glow" aria-hidden />
+      <div className={streaming ? "edge-glow busy" : "edge-glow"} aria-hidden />
       <Selection
         view={view}
         shot={{ w: info.width, h: info.height }}
@@ -220,7 +219,12 @@ export function Overlay() {
         onAsk={ask}
         onAction={action}
       />
-      {toast && <div className={toast.error ? "toast error" : "toast"} role="status">{toast.text}</div>}
+      {toast && (
+        <div key={toast.text} className={toast.error ? "toast glass error" : "toast glass"} role="status">
+          {toast.error ? <CircleAlert size={16} /> : <CircleCheck size={16} />}
+          {toast.text}
+        </div>
+      )}
     </div>
   );
 }

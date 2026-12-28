@@ -55,6 +55,8 @@ double_tap_ms = 400                              # how quick the two Right Ctrl 
 ```sh
 bin/test           # Rust tests, typecheck, UI tests
 npm run tauri dev  # then: target/debug/oma-ai toggle
+npm run dev        # UI preview in a browser, over a fake desktop:
+                   # http://localhost:1420/preview.html?state=answer  (idle, hover, select, answer)
 ```
 
 ## Layout
@@ -71,4 +73,4 @@ src/Overlay.tsx            the overlay UI; Selection, AnswerCard, AskBar
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Bundles the [Lexend](https://www.lexend.com) font (SIL Open Font License 1.1).

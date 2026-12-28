@@ -26,7 +26,6 @@ const open = () =>
     width: window.innerWidth * 2,
     height: window.innerHeight * 2,
     windows: [{ x: 0, y: 0, w: 500, h: 400, title: "term", class: "kitty" }],
-    theme: { mode: "dark", colors: { accent: "#ff0000" }, radius: 8 },
   });
 
 function drag(layer: Element, pts: [number, number][]) {
@@ -45,7 +44,6 @@ describe("Overlay", () => {
     expect(container.firstChild).toBeNull();
     open();
     expect(container.querySelector("img")?.getAttribute("src")).toBe("shot://localhost/7");
-    expect(document.documentElement.style.getPropertyValue("--g-accent")).toBe("#ff0000");
   });
 
   it("asks about a dragged rectangle in screenshot pixels, then follows up without re-sending it", async () => {

@@ -13,7 +13,6 @@ pub mod control;
 pub mod hypr;
 mod layer;
 pub mod notes;
-pub mod theme;
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -68,7 +67,6 @@ struct OpenInfo {
     width: u32,
     height: u32,
     windows: Vec<WindowBox>,
-    theme: theme::Theme,
 }
 
 /// Width and height from a PNG's header, without decoding it.
@@ -84,12 +82,6 @@ fn log(msg: &str) {
 fn notify(msg: &str) {
     log(msg);
     let _ = Command::new("notify-send").args(["-a", "Oma AI", "Oma AI", msg]).spawn();
-}
-
-fn current_theme() -> theme::Theme {
-    let mut t = theme::load(&dirs::home_dir().unwrap_or_default());
-    t.radius = hypr::rounding();
-    t
 }
 
 impl OmaAi {
@@ -145,7 +137,7 @@ impl OmaAi {
         });
         self.start_brain(session, &config.model);
 
-        let info = OpenInfo { session, width, height, windows: hypr::windows(&mon), theme: current_theme() };
+        let info = OpenInfo { session, width, height, windows: hypr::windows(&mon) };
         let _ = self.app.emit("oma-ai://open", info);
 
         // Shown at once: the window is transparent, so until the frozen

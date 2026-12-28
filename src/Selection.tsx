@@ -37,8 +37,20 @@ type Drag =
 const MIN = 8;
 
 export function Selection({ view, shot, sel, windows, onSelect }: Props) {
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const [live, setLive] = useState<Box | null>(null);
+  // The drag lives in refs so every pointer event sees the latest one, even
+  // when events arrive faster than React re-renders; state mirrors it for drawing.
+  const dragRef = useRef<Drag | null>(null);
+  const liveRef = useRef<Box | null>(null);
+  const [drag, setDragState] = useState<Drag | null>(null);
+  const [live, setLiveState] = useState<Box | null>(null);
+  const setDrag = (d: Drag | null) => {
+    dragRef.current = d;
+    setDragState(d);
+  };
+  const setLive = (b: Box | null) => {
+    liveRef.current = b;
+    setLiveState(b);
+  };
   const [cursor, setCursor] = useState<Pt | null>(null);
   const svg = useRef<SVGSVGElement>(null);
 
@@ -46,7 +58,11 @@ export function Selection({ view, shot, sel, windows, onSelect }: Props) {
 
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
-    svg.current?.setPointerCapture?.(e.pointerId);
+    try {
+      svg.current?.setPointerCapture?.(e.pointerId); // keep the drag when the cursor leaves the window
+    } catch {
+      /* not a live pointer (synthetic events): the drag still works */
+    }
     const p = point(e);
     const h = sel && handleAt(sel, p);
     if (sel && h) setDrag({ kind: "resize", handle: h, orig: sel });
@@ -58,6 +74,7 @@ export function Selection({ view, shot, sel, windows, onSelect }: Props) {
   const move = (e: React.PointerEvent) => {
     const p = point(e);
     setCursor(p);
+    const drag = dragRef.current;
     if (!drag) return;
     if (drag.kind === "draw") {
       drag.points.push(p);
@@ -70,9 +87,10 @@ export function Selection({ view, shot, sel, windows, onSelect }: Props) {
   };
 
   const up = (e: React.PointerEvent) => {
-    if (!drag) return;
+    const d = dragRef.current;
+    if (!d) return;
     const p = point(e);
-    const d = drag;
+    const live = liveRef.current;
     setDrag(null);
     setLive(null);
     if (d.kind === "draw") {
@@ -115,6 +133,9 @@ export function Selection({ view, shot, sel, windows, onSelect }: Props) {
       data-testid="selection-layer"
     >
       <defs>
+        <filter id="corner-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor="#d97757" floodOpacity="0.9" />
+        </filter>
         <mask id="hole">
           <rect width="100%" height="100%" fill="white" />
           {box && <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="black" />}
@@ -130,17 +151,23 @@ export function Selection({ view, shot, sel, windows, onSelect }: Props) {
       )}
 
       {hoverWin && (
-        <g className="hover-win">
-          <rect x={hoverWin.x + 1} y={hoverWin.y + 1} width={hoverWin.w - 2} height={hoverWin.h - 2} />
+        <g className="hover-win" key={`${hoverWin.x},${hoverWin.y}`}>
+          <rect x={hoverWin.x + 1} y={hoverWin.y + 1} width={hoverWin.w - 2} height={hoverWin.h - 2} rx={10} />
           {hoverWin.class && (
-            <text x={hoverWin.x + 12} y={hoverWin.y + 24}>
-              Click to select {hoverWin.class.split(".").pop()}
-            </text>
+            <Tag x={hoverWin.x + 12} y={hoverWin.y + 12} text={`Click to select ${appName(hoverWin.class)}`} />
           )}
         </g>
       )}
 
-      {box && <Frame box={box} label={sizeLabel(box, view, shot)} showHandles={!drag || drag.kind !== "draw"} />}
+      {box && (
+        <Frame
+          key={drag ? "live" : `${box.x},${box.y},${box.w},${box.h}`}
+          box={box}
+          label={sizeLabel(box, view, shot)}
+          showHandles={!drag || drag.kind !== "draw"}
+          settle={!drag}
+        />
+      )}
     </svg>
   );
 }
@@ -150,31 +177,49 @@ function sizeLabel(b: Box, view: Size, shot: Size) {
   return `${Math.round(px.w)} × ${Math.round(px.h)}`;
 }
 
-function Frame({ box, label, showHandles }: { box: Box; label: string; showHandles: boolean }) {
-  const arm = Math.min(22, box.w / 3, box.h / 3);
-  const corners = [
-    `M${box.x} ${box.y + arm} V${box.y} H${box.x + arm}`,
-    `M${box.x + box.w - arm} ${box.y} H${box.x + box.w} V${box.y + arm}`,
-    `M${box.x + box.w} ${box.y + box.h - arm} V${box.y + box.h} H${box.x + box.w - arm}`,
-    `M${box.x + arm} ${box.y + box.h} H${box.x} V${box.y + box.h - arm}`,
-  ];
-  const labelW = label.length * 7.4 + 16;
-  const labelY = box.y >= 30 ? box.y - 28 : box.y + 6;
+/** "com.mitchellh.ghostty" → "Ghostty". */
+function appName(cls: string) {
+  const last = cls.split(".").pop() ?? cls;
+  return last.charAt(0).toUpperCase() + last.slice(1);
+}
+
+/** A small glass pill with an orange dot, for sizes and window names. */
+function Tag({ x, y, text }: { x: number; y: number; text: string }) {
+  const w = text.length * 6.9 + 30;
   return (
-    <g>
-      <rect x={box.x} y={box.y} width={box.w} height={box.h} className="sel-frame" />
-      {corners.map((d) => (
-        <path key={d} d={d} className="sel-corner" />
-      ))}
-      {showHandles &&
-        HANDLES.map((h) => {
-          const p = handlePoint(box, h);
-          return <circle key={h} cx={p.x} cy={p.y} r={h.length === 2 ? 0 : 4} className="sel-handle" />;
-        })}
-      <g className="size-label">
-        <rect x={box.x} y={labelY} width={labelW} height={22} rx={6} />
-        <text x={box.x + 8} y={labelY + 15}>{label}</text>
+    <g className="tag">
+      <rect x={x} y={y} width={w} height={26} rx={13} />
+      <circle className="tag-dot" cx={x + 13} cy={y + 13} r={3.5} />
+      <text x={x + 23} y={y + 17}>{text}</text>
+    </g>
+  );
+}
+
+function Frame({ box, label, showHandles, settle }: { box: Box; label: string; showHandles: boolean; settle: boolean }) {
+  const arm = Math.min(24, box.w / 3, box.h / 3);
+  const r = Math.min(8, arm / 2);
+  const { x, y, w, h } = box;
+  const corners = [
+    `M${x} ${y + arm} V${y + r} Q${x} ${y} ${x + r} ${y} H${x + arm}`,
+    `M${x + w - arm} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + arm}`,
+    `M${x + w} ${y + h - arm} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + w - arm}`,
+    `M${x + arm} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + h - arm}`,
+  ];
+  const tagY = y >= 36 ? y - 34 : y + 8;
+  return (
+    <g className={settle ? "sel-in" : undefined}>
+      <rect x={x} y={y} width={w} height={h} className="sel-frame" />
+      <g filter="url(#corner-glow)">
+        {corners.map((d) => (
+          <path key={d} d={d} className="sel-corner" />
+        ))}
       </g>
+      {showHandles &&
+        HANDLES.filter((hd) => hd.length === 1).map((hd) => {
+          const p = handlePoint(box, hd);
+          return <circle key={hd} cx={p.x} cy={p.y} r={4} className="sel-handle" />;
+        })}
+      <Tag x={x} y={tagY} text={label} />
     </g>
   );
 }

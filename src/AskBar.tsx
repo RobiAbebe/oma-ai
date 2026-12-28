@@ -53,34 +53,43 @@ export const AskBar = forwardRef<AskBarHandle, Props>(function AskBar(
       : "Drag to select an area, click a window, or ask about the whole screen…";
 
   return (
-    <div className="askbar absolute bottom-8 left-1/2 flex w-[min(680px,calc(100vw-48px))] -translate-x-1/2 flex-col items-center gap-3"
-      onPointerDown={(e) => e.stopPropagation()}>
+    <div
+      className="askbar absolute bottom-8 left-1/2 flex w-[min(700px,calc(100vw-48px))] -translate-x-1/2 flex-col items-center gap-3"
+      onPointerDown={(e) => e.stopPropagation()}
+    >
       <div className="flex flex-wrap justify-center gap-2">
-        {actions.map(({ id, label, icon: Icon }) => (
-          <button key={id} className="chip" onClick={() => onAction(id)} disabled={busy && id !== "copy-text"}>
-            <Icon size={14} />
+        {actions.map(({ id, label, icon: Icon }, i) => (
+          <button
+            key={id}
+            className="chip glass"
+            style={{ "--i": i } as React.CSSProperties}
+            onClick={() => onAction(id)}
+            disabled={busy && id !== "copy-text"}
+          >
+            <Icon size={15} strokeWidth={2} />
             {label}
           </button>
         ))}
       </div>
       <form
-        className="bar flex w-full items-center gap-2 py-2 pr-2 pl-5"
+        className="bar glass flex w-full items-center gap-3 py-2 pr-2 pl-5"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <span className="spark" aria-hidden />
+        <span className={busy ? "orb busy" : "orb"} aria-hidden />
         <input
           ref={input}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={placeholder}
-          className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] font-[350] outline-none"
           aria-label="Ask Oma AI"
+          spellCheck={false}
         />
         <button type="submit" className="send" disabled={!q.trim() || busy} aria-label="Ask">
-          <ArrowUp size={18} />
+          <ArrowUp size={18} strokeWidth={2.4} />
         </button>
       </form>
     </div>
