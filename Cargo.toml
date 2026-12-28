@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["src-tauri"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Screenshots are decoded and cropped in debug builds too; keep that fast.
+[profile.dev.package."*"]
+opt-level = 3

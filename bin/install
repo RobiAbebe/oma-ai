@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Builds Glance, installs it to ~/.local/bin, and (once) wires it into
+# Hyprland: Right Ctrl tap → `glance toggle`, start the daemon at login, and
+# no open/close animation for its overlay. Run again after changes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+npm run tauri build -- --no-bundle
+install -Dm755 target/release/glance "$HOME/.local/bin/glance"
+
+hypr="$HOME/.config/hypr"
+marker="-- glance (managed by ~/Work/glance/bin/install)"
+add_block() { # file, block
+  local file="$1" block="$2"
+  [[ -f "$file" ]] || return 0
+  if ! grep -qF -- "$marker" "$file"; then
+    cp "$file" "$file.bak.glance.$(date +%s)"
+    printf '\n%s\n%s\n' "$marker" "$block" >>"$file"
+    echo "Added Glance to $file"
+  fi
+}
+
+# A lone tap of Right Ctrl: the release fires only when no other key or
+# button was pressed meanwhile, so Right Ctrl + C etc. keep working.
+add_block "$hypr/bindings.lua" 'o.bind("Control_R", "Glance: ask about the screen", "glance toggle", { release = true, ignore_mods = true, non_consuming = true })
+hl.layer_rule({ match = { namespace = "^glance$" }, no_anim = true, animation = "none" })'
+add_block "$hypr/autostart.lua" 'o.exec_on_start("glance daemon")'
+
+# Restart a running daemon so it uses the new build.
+glance quit 2>/dev/null || true
+sleep 0.3
+setsid -f "$HOME/.local/bin/glance" daemon >/dev/null 2>&1 </dev/null || true
+
+if ! ldconfig -p 2>/dev/null | grep -q libgtk-layer-shell.so.0; then
+  echo "Tip: install gtk-layer-shell (sudo pacman -S gtk-layer-shell) so the overlay sits above fullscreen apps."
+fi
+echo "Installed: $HOME/.local/bin/glance — tap Right Ctrl (reload Hyprland if the key does nothing yet)."

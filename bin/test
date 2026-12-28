@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Rust tests, typecheck, UI tests.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cargo test
+npx tsc --noEmit
+npx vitest run

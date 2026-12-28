@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+:root {
+  --g-bg: #121212;
+  --g-fg: #e6e6e6;
+  --g-accent: #ffd60a;
+  --g-red: #e5545a;
+  --g-green: #57d9a3;
+  --g-selection: #2a2a2a;
+  --g-radius: 12px;
+  --g-surface: color-mix(in srgb, var(--g-bg) 88%, transparent);
+  --g-line: color-mix(in srgb, var(--g-fg) 14%, transparent);
+  --g-dim: color-mix(in srgb, var(--g-fg) 60%, transparent);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  color: var(--g-fg);
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+input { user-select: text; color: var(--g-fg); }
+input::placeholder { color: var(--g-dim); }
+.md, .question { user-select: text; }
+
+/* Selection layer */
+.dim { transition: opacity 160ms ease; }
+.sel-frame { fill: none; stroke: var(--g-accent); stroke-width: 2.5; }
+.lasso {
+  fill: none;
+  stroke: var(--g-accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lasso.faded { stroke-width: 2; opacity: 0.35; stroke-dasharray: 6 6; }
+
+/* A soft accent glow around the screen edge while Glance is open */
+.edge-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--g-accent) 70%, transparent),
+    inset 0 0 60px color-mix(in srgb, var(--g-accent) 35%, transparent);
+  animation: glow-in 260ms ease-out;
+}
+@keyframes glow-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Floating surfaces */
+.card, .bar, .chip, .toast {
+  background: var(--g-surface);
+  border: 1px solid var(--g-line);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+}
+.card { border-radius: calc(var(--g-radius) + 6px); animation: pop 160ms ease-out; }
+.bar { border-radius: 999px; }
+.bar:focus-within { border-color: color-mix(in srgb, var(--g-accent) 60%, transparent); }
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--g-fg);
+  cursor: pointer;
+}
+.chip:hover:not(:disabled) { border-color: var(--g-accent); }
+.chip:disabled { opacity: 0.45; cursor: default; }
+
+.send {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--g-accent);
+  color: var(--g-bg);
+  cursor: pointer;
+}
+.send:disabled { opacity: 0.35; cursor: default; }
+
+.spark {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--g-accent);
+  box-shadow: 0 0 12px var(--g-accent);
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--g-dim);
+  cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) { color: var(--g-fg); background: var(--g-line); }
+.icon-btn:disabled { opacity: 0.4; cursor: default; }
+
+.question {
+  margin: 4px 0 6px;
+  color: var(--g-dim);
+  font-size: 13px;
+}
+.question:not(:first-child) { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--g-line); }
+
+.thinking {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 6px 0;
+  border-radius: 999px;
+  background: var(--g-accent);
+  animation: pulse 900ms ease-in-out infinite alternate;
+}
+@keyframes pulse { from { opacity: 0.25; transform: scale(0.8); } to { opacity: 1; transform: scale(1.1); } }
+
+.toast {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.toast.error, .md.error { color: var(--g-red); }
+
+/* Answer markdown */
+.md { line-height: 1.55; font-size: 14px; }
+.md p { margin: 0 0 8px; }
+.md ul, .md ol { margin: 0 0 8px; padding-left: 20px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md li { margin: 2px 0; }
+.md h1, .md h2, .md h3 { font-weight: 600; margin: 10px 0 6px; }
+.md strong { font-weight: 600; }
+.md a { color: var(--g-accent); text-decoration: underline; cursor: pointer; }
+.md code {
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--g-line);
+}
+.md pre {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, black 35%, transparent);
+  overflow-x: auto;
+}
+.md pre code { padding: 0; background: none; }
+.md table { border-collapse: collapse; margin: 0 0 8px; font-size: 13px; }
+.md th, .md td { border: 1px solid var(--g-line); padding: 4px 8px; text-align: left; }

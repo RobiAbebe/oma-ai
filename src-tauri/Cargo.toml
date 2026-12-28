@@ -1,0 +1,29 @@
+[package]
+name = "glance"
+version = "0.1.0"
+description = "Glance: tap Right Ctrl, circle anything on screen, ask Claude"
+authors = ["robi"]
+edition = "2024"
+
+[lib]
+name = "glance_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "7"
+toml = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+base64 = "0.22"
+libloading = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+gtk = "0.19"
+glib = "0.22"
+
+[dev-dependencies]
+tempfile = "3"

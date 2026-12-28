@@ -1,0 +1,215 @@
+// The whole overlay: frozen screenshot, selection layer, ask bar and answer
+// card. One "session" per open; events from older sessions are ignored.
+import { listen } from "@tauri-apps/api/event";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnswerCard } from "./AnswerCard";
+import { type Action, AskBar } from "./AskBar";
+import { type Box, placeCard, type Pt, toPx } from "./lib/geometry";
+import { api, type ClaudeEvent, type OpenInfo, shotUrl, type Turn } from "./lib/ipc";
+import { applyTheme } from "./lib/theme";
+import { Selection } from "./Selection";
+
+const CARD_W = 440;
+const BOTTOM = 150; // room kept for the ask bar and chips
+
+const PROMPTS: Partial<Record<Action, string>> = {
+  explain: "Explain this.",
+  translate: "Translate the text in this into English.",
+};
+
+function useView() {
+  const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight });
+  useEffect(() => {
+    const on = () => setView({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return view;
+}
+
+export function Overlay() {
+  const view = useView();
+  const [info, setInfo] = useState<OpenInfo | null>(null);
+  const [sel, setSel] = useState<Box | null>(null);
+  const [outline, setOutline] = useState<Pt[] | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [streaming, setStreaming] = useState(false);
+  const [sentFor, setSentFor] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
+  const [cardH, setCardH] = useState(240);
+  const input = useRef<HTMLInputElement>(null);
+  const session = info?.session ?? 0;
+
+  const reset = () => {
+    setSel(null);
+    setOutline(null);
+    setTurns([]);
+    setStreaming(false);
+    setSentFor(null);
+    setToast(null);
+  };
+
+  useEffect(() => {
+    const un = [
+      listen<OpenInfo>("glance://open", (e) => {
+        reset();
+        applyTheme(e.payload.theme);
+        setInfo(e.payload);
+      }),
+      listen("glance://closed", () => {
+        reset();
+        setInfo(null);
+      }),
+      listen<ClaudeEvent>("glance://claude", (e) => {
+        const ev = e.payload;
+        setInfo((cur) => {
+          if (cur?.session !== ev.session) return cur;
+          if (ev.kind === "delta") {
+            setTurns((t) => appendToLast(t, ev.text));
+          } else if (ev.kind === "done") {
+            setStreaming(false);
+          } else {
+            setStreaming(false);
+            setTurns((t) => [...dropEmptyLast(t), { role: "assistant", text: ev.text, error: true }]);
+          }
+          return cur;
+        });
+      }),
+    ];
+    return () => un.forEach((p) => p.then((f) => f()));
+  }, []);
+
+  const flash = (text: string, error = false) => {
+    setToast({ text, error });
+    setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 2400);
+  };
+
+  const pxRect = () => (sel && info ? toPx(sel, view, { w: info.width, h: info.height }) : null);
+
+  const ask = useCallback(
+    (question: string) => {
+      if (!info || streaming) return;
+      const key = sel ? JSON.stringify(sel) : "full";
+      const attach = key !== sentFor;
+      setTurns((t) => [...t, { role: "user", text: question }, { role: "assistant", text: "" }]);
+      setStreaming(true);
+      setSentFor(key);
+      api.ask(info.session, question, pxRect(), attach).catch((e) => {
+        setStreaming(false);
+        setTurns((t) => [...dropEmptyLast(t), { role: "assistant", text: String(e), error: true }]);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [info, sel, sentFor, streaming, view],
+  );
+
+  const save = async () => {
+    try {
+      const path = await api.saveNote(session, pxRect(), turns.filter((t) => !t.error));
+      flash(`Saved to ${path.replace(/^\/home\/[^/]+/, "~")}`);
+    } catch (e) {
+      flash(String(e), true);
+    }
+  };
+
+  const action = async (a: Action) => {
+    const prompt = PROMPTS[a];
+    if (prompt) return ask(prompt);
+    try {
+      if (a === "copy-text") {
+        const text = await api.copyText(session, pxRect());
+        flash(`Copied ${text.length} characters`);
+      } else if (a === "search") {
+        await api.searchWeb(session, pxRect());
+      } else if (a === "save") {
+        await save();
+      }
+    } catch (e) {
+      flash(String(e), true);
+    }
+  };
+
+  // Esc clears a selection that has no conversation yet, otherwise closes.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      if (sel && turns.length === 0) {
+        setSel(null);
+        setOutline(null);
+      } else {
+        api.close();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sel, turns.length]);
+
+  if (!info) return null;
+
+  const cardAt = placeCard(sel, view, { w: CARD_W, h: cardH }, BOTTOM);
+
+  return (
+    <div className="fixed inset-0 overflow-hidden" data-session={info.session}>
+      <img
+        key={info.session}
+        src={shotUrl(info.session)}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full select-none"
+        onLoad={() => {
+          // Two frames: the screenshot is painted before the overlay appears.
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              api.ready(info.session);
+              input.current?.focus();
+            }),
+          );
+        }}
+      />
+      <div className="edge-glow" aria-hidden />
+      <Selection
+        view={view}
+        sel={sel}
+        outline={outline}
+        windows={info.windows}
+        onSelect={(b, o) => {
+          setSel(b && b.w > 4 && b.h > 4 ? b : null);
+          setOutline(o);
+          input.current?.focus();
+        }}
+      />
+      {turns.length > 0 && (
+        <AnswerCard
+          turns={turns}
+          streaming={streaming}
+          at={cardAt}
+          width={CARD_W}
+          maxHeight={Math.min(view.h * 0.6, view.h - BOTTOM - 32)}
+          onSize={setCardH}
+          onSave={save}
+        />
+      )}
+      <AskBar
+        ref={input}
+        hasSelection={!!sel}
+        busy={streaming}
+        following={turns.length > 0}
+        onAsk={ask}
+        onAction={action}
+      />
+      {toast && <div className={toast.error ? "toast error" : "toast"} role="status">{toast.text}</div>}
+    </div>
+  );
+}
+
+function appendToLast(turns: Turn[], text: string): Turn[] {
+  const last = turns[turns.length - 1];
+  if (!last || last.role !== "assistant" || last.error) return [...turns, { role: "assistant", text }];
+  return [...turns.slice(0, -1), { ...last, text: last.text + text }];
+}
+
+function dropEmptyLast(turns: Turn[]): Turn[] {
+  const last = turns[turns.length - 1];
+  return last && last.role === "assistant" && !last.text ? turns.slice(0, -1) : turns;
+}
