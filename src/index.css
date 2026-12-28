@@ -19,7 +19,8 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: black;
+  /* Transparent: before the frozen screenshot paints, the live screen shows. */
+  background: transparent;
   color: var(--g-fg);
   font-family: system-ui, sans-serif;
   font-size: 14px;
@@ -32,16 +33,45 @@ input::placeholder { color: var(--g-dim); }
 .md, .question { user-select: text; }
 
 /* Selection layer */
-.dim { transition: opacity 160ms ease; }
-.sel-frame { fill: none; stroke: var(--g-accent); stroke-width: 2.5; }
-.lasso {
+.dim { fill: black; opacity: 0.32; transition: opacity 140ms ease; animation: fade-in 140ms ease-out; }
+.dim.strong { opacity: 0.55; }
+@keyframes fade-in { from { opacity: 0; } }
+
+.guides line {
+  stroke: color-mix(in srgb, white 45%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  shape-rendering: crispEdges;
+}
+
+.hover-win rect {
+  fill: color-mix(in srgb, var(--g-accent) 8%, transparent);
+  stroke: color-mix(in srgb, var(--g-accent) 70%, transparent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.hover-win text { fill: white; font-size: 12px; paint-order: stroke; stroke: rgb(0 0 0 / 0.6); stroke-width: 3px; }
+
+.sel-frame {
+  fill: none;
+  stroke: color-mix(in srgb, white 80%, transparent);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.sel-corner {
   fill: none;
   stroke: var(--g-accent);
   stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.lasso.faded { stroke-width: 2; opacity: 0.35; stroke-dasharray: 6 6; }
+.sel-handle { fill: white; stroke: var(--g-accent); stroke-width: 2; }
+
+.size-label rect { fill: rgb(0 0 0 / 0.72); }
+.size-label text {
+  fill: white;
+  font: 500 12px ui-monospace, monospace;
+}
 
 /* A soft accent glow around the screen edge while Glance is open */
 .edge-glow {

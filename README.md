@@ -1,8 +1,8 @@
 # Glance
 
-Tap **Right Ctrl** anywhere on your Omarchy desktop: the screen freezes, you circle anything, and Claude tells you about it.
+**Double-tap Right Ctrl** anywhere on your Omarchy desktop: the screen freezes, you select anything, and Claude tells you about it.
 
-- **Circle** anything with the mouse (a lasso), **Shift-drag** a rectangle, or **click** a window to select it.
+- **Drag** a rectangle (resize it from its handles, drag inside to move it), or **click** a window to select it.
 - **Type a question**, or press Enter with nothing selected to ask about the whole screen. Follow-ups keep the conversation.
 - **Quick actions**: Explain, Translate, Copy text (local OCR), Search (opens the browser), Save (appends the image and conversation to `~/Documents/Glance/YYYY-MM-DD.md`).
 - **Esc** clears the selection, or closes Glance.
@@ -16,13 +16,14 @@ npm install
 bin/install        # build, install to ~/.local/bin/glance, bind Right Ctrl, autostart
 ```
 
-For the overlay to sit above fullscreen apps, install `gtk-layer-shell` (`sudo pacman -S gtk-layer-shell`); without it Glance uses a fullscreen window.
+Needs `gtk-layer-shell` (`sudo pacman -S gtk-layer-shell`) for a blink-free overlay above everything; without it Glance falls back to a fullscreen window.
 
 ## Commands
 
 ```sh
 glance daemon      # the resident overlay (started at login)
-glance toggle      # what Right Ctrl runs; starts the daemon if needed
+glance tap         # what each Right Ctrl tap runs; two quick taps toggle
+glance toggle      # open or close at once
 glance open | close | quit
 ```
 
@@ -34,6 +35,7 @@ glance open | close | quit
 model = "sonnet"                                 # passed to `claude --model` (haiku is faster)
 notes_dir = "~/Documents/Glance"
 search_url = "https://www.google.com/search?q="
+double_tap_ms = 400                              # how quick the two Right Ctrl taps must be
 ```
 
 ## Develop

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bbox, isClick, lassoPath, placeCard, rectFrom, toPx, windowAt } from "./geometry";
+import { bbox, handleAt, isClick, moveBox, placeCard, rectFrom, resizeBox, toPx, windowAt } from "./geometry";
 
 const view = { w: 1920, h: 1080 };
 
@@ -39,8 +39,24 @@ describe("geometry", () => {
     expect(placeCard(null, view, card, 120)).toEqual({ x: 750, y: 644 });
   });
 
-  it("draws closed paths", () => {
-    expect(lassoPath([])).toBe("");
-    expect(lassoPath([{ x: 0, y: 0 }, { x: 10, y: 10 }])).toMatch(/^M0\.0 0\.0 Q.* Z$/);
+  it("finds handles, corners first, and edges along their length", () => {
+    const b = { x: 100, y: 100, w: 200, h: 100 };
+    expect(handleAt(b, { x: 104, y: 97 })).toBe("nw");
+    expect(handleAt(b, { x: 200, y: 200 })).toBe("s");
+    expect(handleAt(b, { x: 299, y: 130 })).toBe("e");
+    expect(handleAt(b, { x: 200, y: 150 })).toBeNull();
+  });
+
+  it("resizes from a handle and flips past the opposite side", () => {
+    const b = { x: 100, y: 100, w: 200, h: 100 };
+    expect(resizeBox(b, "se", { x: 400, y: 300 }, view)).toEqual({ x: 100, y: 100, w: 300, h: 200 });
+    expect(resizeBox(b, "e", { x: 50, y: 999 }, view)).toEqual({ x: 50, y: 100, w: 50, h: 100 });
+    expect(resizeBox(b, "nw", { x: -20, y: -20 }, view)).toEqual({ x: 0, y: 0, w: 300, h: 200 });
+  });
+
+  it("moves a box but keeps it on screen", () => {
+    const b = { x: 100, y: 100, w: 200, h: 100 };
+    expect(moveBox(b, 50, -20, view)).toEqual({ x: 150, y: 80, w: 200, h: 100 });
+    expect(moveBox(b, 5000, -500, view)).toEqual({ x: 1720, y: 0, w: 200, h: 100 });
   });
 });

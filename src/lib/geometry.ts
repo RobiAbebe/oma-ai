@@ -1,4 +1,4 @@
-// Pure geometry for the overlay: lasso → box, CSS px → screenshot px,
+// Pure geometry for the overlay: selection boxes, CSS px → screenshot px,
 // window hit tests and where to put the answer card.
 
 export type Pt = { x: number; y: number };
@@ -66,15 +66,51 @@ export function placeCard(sel: Box | null, view: Size, card: Size, bottomReserve
   return { x: clampX(view.w - card.w - gap), y: clampY(gap) };
 }
 
-/** A smooth SVG path through the lasso points, closed. */
-export function lassoPath(points: Pt[], close = true): string {
-  if (points.length === 0) return "";
-  const [first, ...rest] = points;
-  let d = `M${first.x.toFixed(1)} ${first.y.toFixed(1)}`;
-  for (let i = 0; i < rest.length; i++) {
-    const p = rest[i];
-    const prev = i === 0 ? first : rest[i - 1];
-    d += ` Q${prev.x.toFixed(1)} ${prev.y.toFixed(1)} ${((prev.x + p.x) / 2).toFixed(1)} ${((prev.y + p.y) / 2).toFixed(1)}`;
-  }
-  return close ? d + " Z" : d;
+export type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+export const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+
+/** Where a handle sits on the box. */
+export function handlePoint(b: Box, h: Handle): Pt {
+  const x = h.includes("w") ? b.x : h.includes("e") ? b.x + b.w : b.x + b.w / 2;
+  const y = h.startsWith("n") ? b.y : h.startsWith("s") ? b.y + b.h : b.y + b.h / 2;
+  return { x, y };
 }
+
+/** The handle under the point, corners first, within `tol` pixels. */
+export function handleAt(b: Box, p: Pt, tol = 10): Handle | null {
+  const order: Handle[] = ["nw", "ne", "se", "sw", "n", "e", "s", "w"];
+  for (const h of order) {
+    const q = handlePoint(b, h);
+    if (Math.abs(p.x - q.x) <= tol && Math.abs(p.y - q.y) <= tol) return h;
+  }
+  // Edges anywhere along their length.
+  const inY = p.y > b.y && p.y < b.y + b.h;
+  const inX = p.x > b.x && p.x < b.x + b.w;
+  if (inY && Math.abs(p.x - b.x) <= tol / 2) return "w";
+  if (inY && Math.abs(p.x - (b.x + b.w)) <= tol / 2) return "e";
+  if (inX && Math.abs(p.y - b.y) <= tol / 2) return "n";
+  if (inX && Math.abs(p.y - (b.y + b.h)) <= tol / 2) return "s";
+  return null;
+}
+
+/** The box with one handle dragged to `p`; it flips cleanly past the other side. */
+export function resizeBox(b: Box, h: Handle, p: Pt, view: Size): Box {
+  let x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+  if (h.includes("w")) x0 = p.x;
+  if (h.includes("e")) x1 = p.x;
+  if (h.startsWith("n")) y0 = p.y;
+  if (h.startsWith("s")) y1 = p.y;
+  return clampBox(rectFrom({ x: x0, y: y0 }, { x: x1, y: y1 }), view);
+}
+
+/** The box moved by (dx, dy), stopping at the screen edges. */
+export function moveBox(b: Box, dx: number, dy: number, view: Size): Box {
+  const x = Math.max(0, Math.min(view.w - b.w, b.x + dx));
+  const y = Math.max(0, Math.min(view.h - b.h, b.y + dy));
+  return { ...b, x, y };
+}
+
+export const CURSORS: Record<Handle, string> = {
+  nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize",
+  n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize",
+};

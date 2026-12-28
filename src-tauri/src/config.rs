@@ -13,6 +13,8 @@ pub struct Config {
     pub notes_dir: PathBuf,
     /// "Search web" opens this followed by the selected text, URL-encoded.
     pub search_url: String,
+    /// Two Right Ctrl taps within this many milliseconds open Glance.
+    pub double_tap_ms: u64,
 }
 
 impl Default for Config {
@@ -22,6 +24,7 @@ impl Default for Config {
             model: "sonnet".into(),
             notes_dir: home.join("Documents/Glance"),
             search_url: "https://www.google.com/search?q=".into(),
+            double_tap_ms: 400,
         }
     }
 }

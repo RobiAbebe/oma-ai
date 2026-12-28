@@ -42,10 +42,15 @@ pub fn send(cmd: &str) -> i32 {
     if cmd == "close" || cmd == "quit" {
         return 0;
     }
+    // A tap with no daemon starts it without opening; the next double tap works.
+    let open_now = cmd != "tap";
     let exe = std::env::current_exe().unwrap_or_else(|_| "glance".into());
-    let spawned = Command::new(exe)
-        .arg("daemon")
-        .env(OPEN_ON_START, "1")
+    let mut command = Command::new(exe);
+    command.arg("daemon");
+    if open_now {
+        command.env(OPEN_ON_START, "1");
+    }
+    let spawned = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

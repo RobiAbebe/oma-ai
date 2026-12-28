@@ -29,8 +29,7 @@ const open = () =>
     theme: { mode: "dark", colors: { accent: "#ff0000" }, radius: 8 },
   });
 
-function lasso(layer: Element, pts: [number, number][]) {
-  (layer as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {};
+function drag(layer: Element, pts: [number, number][]) {
   fireEvent.pointerDown(layer, { button: 0, clientX: pts[0][0], clientY: pts[0][1], pointerId: 1 });
   for (const [x, y] of pts.slice(1)) fireEvent.pointerMove(layer, { clientX: x, clientY: y, pointerId: 1 });
   const [x, y] = pts[pts.length - 1];
@@ -49,18 +48,19 @@ describe("Overlay", () => {
     expect(document.documentElement.style.getPropertyValue("--g-accent")).toBe("#ff0000");
   });
 
-  it("asks about a lasso selection in screenshot pixels, then follows up without re-sending it", async () => {
+  it("asks about a dragged rectangle in screenshot pixels, then follows up without re-sending it", async () => {
     render(<Overlay />);
     await act(async () => {});
     open();
-    lasso(screen.getByTestId("selection-layer"), [[100, 100], [200, 110], [210, 200], [100, 190]]);
+    drag(screen.getByTestId("selection-layer"), [[100, 100], [180, 150], [234, 224]]);
+    expect(screen.getByText("268 × 248")).toBeInTheDocument();
     const input = screen.getByLabelText("Ask Glance");
     expect(input).toHaveAttribute("placeholder", "Ask about the selection…");
 
     await userEvent.type(input, "what is this?{enter}");
     const [cmd, args] = invoke.mock.calls.find((c) => c[0] === "ask")!;
     expect(cmd).toBe("ask");
-    expect(args).toEqual({ session: 7, question: "what is this?", rect: { x: 176, y: 176, w: 268, h: 248 }, attach: true });
+    expect(args).toEqual({ session: 7, question: "what is this?", rect: { x: 200, y: 200, w: 268, h: 248 }, attach: true });
 
     emit("glance://claude", { session: 7, kind: "delta", text: "A **cat**" });
     emit("glance://claude", { session: 6, kind: "delta", text: " (stale)" });
@@ -77,12 +77,26 @@ describe("Overlay", () => {
     render(<Overlay />);
     await act(async () => {});
     open();
-    lasso(screen.getByTestId("selection-layer"), [[50, 50]]);
+    drag(screen.getByTestId("selection-layer"), [[50, 50]]);
     expect(screen.getByLabelText("Ask Glance")).toHaveAttribute("placeholder", "Ask about the selection…");
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.getByLabelText("Ask Glance")).toHaveAttribute("placeholder", "Circle anything, or ask about the whole screen…");
+    expect(screen.getByLabelText("Ask Glance")).toHaveAttribute("placeholder", "Drag to select an area, click a window, or ask about the whole screen…");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(invoke).toHaveBeenCalledWith("close");
+  });
+
+  it("moves a selection by dragging inside it and resizes it from a handle", async () => {
+    render(<Overlay />);
+    await act(async () => {});
+    open();
+    const layer = screen.getByTestId("selection-layer");
+    drag(layer, [[100, 100], [300, 200]]);
+    drag(layer, [[200, 150], [250, 170]]); // inside: move by (50, 20)
+    expect(screen.getByText("400 × 200")).toBeInTheDocument();
+    drag(layer, [[350, 220], [450, 320]]); // bottom-right corner
+    expect(screen.getByText("600 × 400")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Ask Glance"), "?{enter}");
+    expect(invoke.mock.calls.find((c) => c[0] === "ask")![1]).toMatchObject({ rect: { x: 300, y: 240, w: 600, h: 400 } });
   });
 
   it("shows errors from Claude in the card", async () => {

@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnswerCard } from "./AnswerCard";
 import { type Action, AskBar } from "./AskBar";
-import { type Box, placeCard, type Pt, toPx } from "./lib/geometry";
+import { type Box, placeCard, toPx } from "./lib/geometry";
 import { api, type ClaudeEvent, type OpenInfo, shotUrl, type Turn } from "./lib/ipc";
 import { applyTheme } from "./lib/theme";
 import { Selection } from "./Selection";
@@ -31,18 +31,18 @@ export function Overlay() {
   const view = useView();
   const [info, setInfo] = useState<OpenInfo | null>(null);
   const [sel, setSel] = useState<Box | null>(null);
-  const [outline, setOutline] = useState<Pt[] | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [sentFor, setSentFor] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const [cardH, setCardH] = useState(240);
+  const [loaded, setLoaded] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const session = info?.session ?? 0;
 
   const reset = () => {
     setSel(null);
-    setOutline(null);
+    setLoaded(false);
     setTurns([]);
     setStreaming(false);
     setSentFor(null);
@@ -136,21 +136,27 @@ export function Overlay() {
       e.preventDefault();
       if (sel && turns.length === 0) {
         setSel(null);
-        setOutline(null);
       } else {
-        api.close();
+        close();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [sel, turns.length]);
 
+  // Empty the page before the daemon hides it, so no stale frame is kept.
+  const close = () => {
+    setInfo(null);
+    reset();
+    api.close();
+  };
+
   if (!info) return null;
 
   const cardAt = placeCard(sel, view, { w: CARD_W, h: cardH }, BOTTOM);
 
   return (
-    <div className="fixed inset-0 overflow-hidden" data-session={info.session}>
+    <div className={loaded ? "fixed inset-0 overflow-hidden" : "fixed inset-0 overflow-hidden invisible"} data-session={info.session}>
       <img
         key={info.session}
         src={shotUrl(info.session)}
@@ -158,24 +164,21 @@ export function Overlay() {
         draggable={false}
         className="absolute inset-0 h-full w-full select-none"
         onLoad={() => {
-          // Two frames: the screenshot is painted before the overlay appears.
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              api.ready(info.session);
-              input.current?.focus();
-            }),
-          );
+          // Until now the window is transparent and the live screen shows
+          // through; the frozen copy replaces it pixel for pixel.
+          setLoaded(true);
+          api.ready(info.session);
+          input.current?.focus();
         }}
       />
       <div className="edge-glow" aria-hidden />
       <Selection
         view={view}
+        shot={{ w: info.width, h: info.height }}
         sel={sel}
-        outline={outline}
         windows={info.windows}
-        onSelect={(b, o) => {
-          setSel(b && b.w > 4 && b.h > 4 ? b : null);
-          setOutline(o);
+        onSelect={(b) => {
+          setSel(b);
           input.current?.focus();
         }}
       />

@@ -33,7 +33,7 @@ export const AskBar = forwardRef<HTMLInputElement, Props>(function AskBar(
     ? "Ask a follow-up…"
     : hasSelection
       ? "Ask about the selection…"
-      : "Circle anything, or ask about the whole screen…";
+      : "Drag to select an area, click a window, or ask about the whole screen…";
 
   return (
     <div className="askbar absolute bottom-8 left-1/2 flex w-[min(680px,calc(100vw-48px))] -translate-x-1/2 flex-col items-center gap-3"

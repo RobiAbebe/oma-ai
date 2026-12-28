@@ -18,7 +18,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use capture::PxRect;
 use claude::Brain;
@@ -50,6 +50,7 @@ pub struct Glance {
     open: AtomicBool,
     session: AtomicU64,
     shown: AtomicU64,
+    last_tap: Mutex<Option<Instant>>,
     layer: bool,
     shot: Mutex<Option<Arc<Shot>>>,
     brain: Mutex<Option<Brain>>,
@@ -91,6 +92,20 @@ fn current_theme() -> theme::Theme {
 }
 
 impl Glance {
+    /// Right Ctrl taps: two within the double-tap window toggle the overlay.
+    fn tap(self: &Arc<Self>) {
+        let window = Duration::from_millis(self.config.lock().unwrap().double_tap_ms);
+        let mut last = self.last_tap.lock().unwrap();
+        let now = Instant::now();
+        if is_double_tap(*last, now, window) {
+            *last = None;
+            drop(last);
+            self.toggle();
+        } else {
+            *last = Some(now);
+        }
+    }
+
     fn toggle(self: &Arc<Self>) {
         if self.open.load(Ordering::SeqCst) {
             self.close();
@@ -132,13 +147,10 @@ impl Glance {
         let info = OpenInfo { session, width, height, windows: hypr::windows(&mon), theme: current_theme() };
         let _ = self.app.emit("glance://open", info);
 
-        // The UI calls `ready` once the screenshot is on screen; show anyway
-        // if that never comes.
-        let me = self.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(700));
-            me.show(session);
-        });
+        // Shown at once: the window is transparent, so until the frozen
+        // screenshot paints, the live (identical) screen shows through and
+        // nothing blinks.
+        self.show(session);
     }
 
     /// Starts the CLI in the background so the first question finds it ready.
@@ -168,7 +180,6 @@ impl Glance {
     }
 
     fn show(&self, session: u64) {
-        log(&format!("show #{session} requested"));
         if self.session.load(Ordering::SeqCst) != session
             || !self.open.load(Ordering::SeqCst)
             || self.shown.swap(session, Ordering::SeqCst) == session
@@ -188,10 +199,20 @@ impl Glance {
         if !self.open.swap(false, Ordering::SeqCst) {
             return;
         }
-        if let Some(w) = self.app.get_webview_window(WINDOW) {
-            let _ = w.hide();
-        }
+        // Empty the page first, then hide, so the last frame the compositor
+        // keeps is a transparent one and the next open never flashes it.
         let _ = self.app.emit("glance://closed", ());
+        let app = self.app.clone();
+        let session = self.session.load(Ordering::SeqCst);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(80));
+            let g = app.state::<Arc<Glance>>();
+            if !g.open.load(Ordering::SeqCst) && g.session.load(Ordering::SeqCst) == session {
+                if let Some(w) = app.get_webview_window(WINDOW) {
+                    let _ = w.hide();
+                }
+            }
+        });
         *self.brain.lock().unwrap() = None;
         *self.shot.lock().unwrap() = None;
     }
@@ -213,6 +234,10 @@ impl Glance {
         }
         capture::encode_png(&img)
     }
+}
+
+fn is_double_tap(last: Option<Instant>, now: Instant, window: Duration) -> bool {
+    last.is_some_and(|t| now.duration_since(t) <= window)
 }
 
 fn wl_copy(text: &str) -> Result<(), String> {
@@ -339,6 +364,7 @@ pub fn run() {
                 .title("Glance")
                 .visible(false)
                 .decorations(false)
+                .transparent(true)
                 .build()?;
             let layer = win.gtk_window().map(|w| layer::make_overlay(&w)).unwrap_or(false);
             if !layer {
@@ -349,6 +375,7 @@ pub fn run() {
                 open: AtomicBool::new(false),
                 session: AtomicU64::new(0),
                 shown: AtomicU64::new(0),
+                last_tap: Mutex::new(None),
                 layer,
                 shot: Mutex::new(None),
                 brain: Mutex::new(None),
@@ -358,6 +385,7 @@ pub fn run() {
 
             let handler = g.clone();
             control::listen(move |cmd| match cmd {
+                "tap" => handler.tap(),
                 "toggle" => handler.toggle(),
                 "open" => handler.open(),
                 "close" => handler.close(),
@@ -394,6 +422,15 @@ mod tests {
         let png = capture::encode_png(&RgbaImage::new(7, 3)).unwrap();
         assert_eq!(png_size(&png), (7, 3));
         assert_eq!(png_size(b"short"), (0, 0));
+    }
+
+    #[test]
+    fn double_tap_needs_two_taps_close_together() {
+        let t = Instant::now();
+        let w = Duration::from_millis(400);
+        assert!(!is_double_tap(None, t, w));
+        assert!(is_double_tap(Some(t), t + Duration::from_millis(250), w));
+        assert!(!is_double_tap(Some(t), t + Duration::from_millis(600), w));
     }
 
     #[test]
