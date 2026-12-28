@@ -1066,25 +1066,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "glance"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "dirs",
- "glib",
- "gtk",
- "image",
- "libloading 0.8.9",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tempfile",
- "toml",
-]
-
-[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2069,6 +2050,25 @@ dependencies = [
  "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-foundation",
+]
+
+[[package]]
+name = "oma-ai"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "dirs",
+ "glib",
+ "gtk",
+ "image",
+ "libloading 0.8.9",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

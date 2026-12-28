@@ -1,6 +1,6 @@
 //! The Omarchy palette (adapted from lifeos-core), so the overlay looks like
 //! the rest of the desktop. Read on every open, so a theme switch shows up
-//! the next time Glance opens.
+//! the next time Oma AI opens.
 
 use std::collections::BTreeMap;
 use std::path::Path;

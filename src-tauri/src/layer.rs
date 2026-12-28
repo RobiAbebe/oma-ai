@@ -1,6 +1,6 @@
 //! Shows the overlay as a Wayland layer-shell surface on the overlay layer,
 //! above every window (fullscreen video included), with the keyboard to
-//! itself. libgtk-layer-shell is loaded at run time: without it Glance falls
+//! itself. libgtk-layer-shell is loaded at run time: without it Oma AI falls
 //! back to an ordinary fullscreen window.
 
 use std::ffi::{CString, c_char, c_int, c_void};
@@ -56,7 +56,7 @@ pub fn make_overlay(win: &gtk::ApplicationWindow) -> bool {
             set_anchor(w, edge, 1);
         }
         set_zone(w, -1); // cover panels and bars too
-        let ns = CString::new("glance").unwrap();
+        let ns = CString::new("oma-ai").unwrap();
         set_ns(w, ns.as_ptr());
         if let Ok(set_kb) = lib.get::<WinInt>(b"gtk_layer_set_keyboard_mode\0") {
             set_kb(w, KEYBOARD_EXCLUSIVE);

@@ -73,7 +73,7 @@ input::placeholder { color: var(--g-dim); }
   font: 500 12px ui-monospace, monospace;
 }
 
-/* A soft accent glow around the screen edge while Glance is open */
+/* A soft accent glow around the screen edge while Oma AI is open */
 .edge-glow {
   position: absolute;
   inset: 0;

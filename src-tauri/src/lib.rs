@@ -1,9 +1,10 @@
-//! Glance: tap Right Ctrl, circle anything on screen, ask Claude about it.
+//! Oma AI: double-tap Right Ctrl, select anything on screen, ask Claude.
 //!
-//! A resident daemon keeps one hidden overlay window. On `open` it captures
-//! the focused monitor, hands the screenshot to the web UI through the
-//! `shot://` protocol, starts a warm Claude CLI process, and shows the
-//! overlay once the UI has drawn the frozen screen.
+//! A resident daemon keeps one hidden, transparent overlay window. On `open`
+//! it captures the focused monitor, hands the screenshot to the web UI
+//! through the `shot://` protocol, starts a warm Claude CLI process, and
+//! shows the overlay at once (the live screen shows through until the frozen
+//! copy paints).
 
 pub mod capture;
 pub mod claude;
@@ -45,7 +46,7 @@ impl Shot {
     }
 }
 
-pub struct Glance {
+pub struct OmaAi {
     app: AppHandle,
     open: AtomicBool,
     session: AtomicU64,
@@ -57,7 +58,7 @@ pub struct Glance {
     config: Mutex<Config>,
 }
 
-type G<'a> = State<'a, Arc<Glance>>;
+type G<'a> = State<'a, Arc<OmaAi>>;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,12 +78,12 @@ fn png_size(png: &[u8]) -> (u32, u32) {
 }
 
 fn log(msg: &str) {
-    eprintln!("glance: {msg}");
+    eprintln!("oma-ai: {msg}");
 }
 
 fn notify(msg: &str) {
     log(msg);
-    let _ = Command::new("notify-send").args(["-a", "Glance", "Glance", msg]).spawn();
+    let _ = Command::new("notify-send").args(["-a", "Oma AI", "Oma AI", msg]).spawn();
 }
 
 fn current_theme() -> theme::Theme {
@@ -91,7 +92,7 @@ fn current_theme() -> theme::Theme {
     t
 }
 
-impl Glance {
+impl OmaAi {
     /// Right Ctrl taps: two within the double-tap window toggle the overlay.
     fn tap(self: &Arc<Self>) {
         let window = Duration::from_millis(self.config.lock().unwrap().double_tap_ms);
@@ -145,7 +146,7 @@ impl Glance {
         self.start_brain(session, &config.model);
 
         let info = OpenInfo { session, width, height, windows: hypr::windows(&mon), theme: current_theme() };
-        let _ = self.app.emit("glance://open", info);
+        let _ = self.app.emit("oma-ai://open", info);
 
         // Shown at once: the window is transparent, so until the frozen
         // screenshot paints, the live (identical) screen shows through and
@@ -161,7 +162,7 @@ impl Glance {
         std::thread::spawn(move || {
             let app = me.app.clone();
             let spawned = Brain::spawn(&model, &control::runtime_dir(), session, move |p| {
-                let _ = app.emit("glance://claude", p);
+                let _ = app.emit("oma-ai://claude", p);
             });
             let mut slot = me.brain.lock().unwrap();
             match spawned {
@@ -173,7 +174,7 @@ impl Glance {
                 }
                 Ok(_) => {}
                 Err(e) => {
-                    let _ = me.app.emit("glance://claude", claude::Payload { session, kind: "exit", text: e });
+                    let _ = me.app.emit("oma-ai://claude", claude::Payload { session, kind: "exit", text: e });
                 }
             }
         });
@@ -201,12 +202,12 @@ impl Glance {
         }
         // Empty the page first, then hide, so the last frame the compositor
         // keeps is a transparent one and the next open never flashes it.
-        let _ = self.app.emit("glance://closed", ());
+        let _ = self.app.emit("oma-ai://closed", ());
         let app = self.app.clone();
         let session = self.session.load(Ordering::SeqCst);
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(80));
-            let g = app.state::<Arc<Glance>>();
+            let g = app.state::<Arc<OmaAi>>();
             if !g.open.load(Ordering::SeqCst) && g.session.load(Ordering::SeqCst) == session {
                 if let Some(w) = app.get_webview_window(WINDOW) {
                     let _ = w.hide();
@@ -223,7 +224,7 @@ impl Glance {
             .unwrap()
             .clone()
             .filter(|s| s.session == session)
-            .ok_or_else(|| "This screenshot is gone; open Glance again.".to_string())
+            .ok_or_else(|| "This screenshot is gone; open Oma AI again.".to_string())
     }
 
     fn region_png(&self, session: u64, rect: Option<PxRect>, max_side: Option<u32>) -> Result<Vec<u8>, String> {
@@ -282,7 +283,7 @@ async fn ask(g: G<'_>, session: u64, question: String, rect: Option<PxRect>, att
         let model = g.config.lock().unwrap().model.clone();
         let app = g.app.clone();
         *slot = Some(Brain::spawn(&model, &control::runtime_dir(), session, move |p| {
-            let _ = app.emit("glance://claude", p);
+            let _ = app.emit("oma-ai://claude", p);
         })?);
     }
     slot.as_mut().unwrap().ask(&question, &pngs)
@@ -337,7 +338,7 @@ async fn save_note(g: G<'_>, session: u64, rect: Option<PxRect>, turns: Vec<note
 
 pub fn run() {
     if std::os::unix::net::UnixStream::connect(control::socket_path()).is_ok() {
-        eprintln!("glance is already running; use `glance toggle`");
+        eprintln!("oma-ai is already running; use `oma-ai toggle`");
         return;
     }
 
@@ -345,7 +346,7 @@ pub fn run() {
         .register_uri_scheme_protocol("shot", |ctx, _req| {
             let png = ctx
                 .app_handle()
-                .state::<Arc<Glance>>()
+                .state::<Arc<OmaAi>>()
                 .shot
                 .lock()
                 .unwrap()
@@ -361,16 +362,16 @@ pub fn run() {
         })
         .setup(|app| {
             let win = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::default())
-                .title("Glance")
+                .title("Oma AI")
                 .visible(false)
                 .decorations(false)
                 .transparent(true)
                 .build()?;
             let layer = win.gtk_window().map(|w| layer::make_overlay(&w)).unwrap_or(false);
             if !layer {
-                eprintln!("glance: gtk-layer-shell not available; using a fullscreen window");
+                eprintln!("oma-ai: gtk-layer-shell not available; using a fullscreen window");
             }
-            let g = Arc::new(Glance {
+            let g = Arc::new(OmaAi {
                 app: app.handle().clone(),
                 open: AtomicBool::new(false),
                 session: AtomicU64::new(0),
@@ -403,7 +404,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![ready, close, ask, copy_text, copy, search_web, save_note, open_url])
         .build(tauri::generate_context!())
-        .expect("error while building glance");
+        .expect("error while building oma-ai");
 
     app.run(|_app, event| {
         // Closing the overlay only hides it; the daemon stays.

@@ -60,7 +60,7 @@ export const AskBar = forwardRef<HTMLInputElement, Props>(function AskBar(
           onChange={(e) => setQ(e.target.value)}
           placeholder={placeholder}
           className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none"
-          aria-label="Ask Glance"
+          aria-label="Ask Oma AI"
         />
         <button type="submit" className="send" disabled={!q.trim() || busy} aria-label="Ask">
           <ArrowUp size={18} />

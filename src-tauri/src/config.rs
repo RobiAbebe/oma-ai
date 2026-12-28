@@ -1,4 +1,4 @@
-//! ~/.config/glance/config.toml. Every key is optional.
+//! ~/.config/oma-ai/config.toml. Every key is optional.
 
 use std::path::{Path, PathBuf};
 
@@ -13,7 +13,7 @@ pub struct Config {
     pub notes_dir: PathBuf,
     /// "Search web" opens this followed by the selected text, URL-encoded.
     pub search_url: String,
-    /// Two Right Ctrl taps within this many milliseconds open Glance.
+    /// Two Right Ctrl taps within this many milliseconds open Oma AI.
     pub double_tap_ms: u64,
 }
 
@@ -22,7 +22,7 @@ impl Default for Config {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
         Config {
             model: "sonnet".into(),
-            notes_dir: home.join("Documents/Glance"),
+            notes_dir: home.join("Documents/Oma AI"),
             search_url: "https://www.google.com/search?q=".into(),
             double_tap_ms: 400,
         }
@@ -30,13 +30,13 @@ impl Default for Config {
 }
 
 pub fn path() -> PathBuf {
-    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("glance/config.toml")
+    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("oma-ai/config.toml")
 }
 
 pub fn load_from(path: &Path) -> Config {
     let mut c: Config = std::fs::read_to_string(path)
         .ok()
-        .and_then(|t| toml::from_str(&t).map_err(|e| eprintln!("glance: {}: {e}", path.display())).ok())
+        .and_then(|t| toml::from_str(&t).map_err(|e| eprintln!("oma-ai: {}: {e}", path.display())).ok())
         .unwrap_or_default();
     // Allow "~/Notes" in the file.
     if let Ok(rest) = c.notes_dir.strip_prefix("~") {

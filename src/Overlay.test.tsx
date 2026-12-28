@@ -21,7 +21,7 @@ import { Overlay } from "./Overlay";
 const emit = (name: string, payload: unknown) => act(() => handlers[name]?.({ payload }));
 
 const open = () =>
-  emit("glance://open", {
+  emit("oma-ai://open", {
     session: 7,
     width: window.innerWidth * 2,
     height: window.innerHeight * 2,
@@ -54,7 +54,7 @@ describe("Overlay", () => {
     open();
     drag(screen.getByTestId("selection-layer"), [[100, 100], [180, 150], [234, 224]]);
     expect(screen.getByText("268 × 248")).toBeInTheDocument();
-    const input = screen.getByLabelText("Ask Glance");
+    const input = screen.getByLabelText("Ask Oma AI");
     expect(input).toHaveAttribute("placeholder", "Ask about the selection…");
 
     await userEvent.type(input, "what is this?{enter}");
@@ -62,14 +62,14 @@ describe("Overlay", () => {
     expect(cmd).toBe("ask");
     expect(args).toEqual({ session: 7, question: "what is this?", rect: { x: 200, y: 200, w: 268, h: 248 }, attach: true });
 
-    emit("glance://claude", { session: 7, kind: "delta", text: "A **cat**" });
-    emit("glance://claude", { session: 6, kind: "delta", text: " (stale)" });
-    emit("glance://claude", { session: 7, kind: "done", text: "" });
+    emit("oma-ai://claude", { session: 7, kind: "delta", text: "A **cat**" });
+    emit("oma-ai://claude", { session: 6, kind: "delta", text: " (stale)" });
+    emit("oma-ai://claude", { session: 7, kind: "done", text: "" });
     expect(screen.getByText("cat").tagName).toBe("STRONG");
     expect(screen.queryByText(/stale/)).toBeNull();
 
     invoke.mockClear();
-    await userEvent.type(screen.getByLabelText("Ask Glance"), "what breed?{enter}");
+    await userEvent.type(screen.getByLabelText("Ask Oma AI"), "what breed?{enter}");
     expect(invoke.mock.calls.find((c) => c[0] === "ask")![1]).toMatchObject({ attach: false });
   });
 
@@ -78,9 +78,9 @@ describe("Overlay", () => {
     await act(async () => {});
     open();
     drag(screen.getByTestId("selection-layer"), [[50, 50]]);
-    expect(screen.getByLabelText("Ask Glance")).toHaveAttribute("placeholder", "Ask about the selection…");
+    expect(screen.getByLabelText("Ask Oma AI")).toHaveAttribute("placeholder", "Ask about the selection…");
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.getByLabelText("Ask Glance")).toHaveAttribute("placeholder", "Drag to select an area, click a window, or ask about the whole screen…");
+    expect(screen.getByLabelText("Ask Oma AI")).toHaveAttribute("placeholder", "Drag to select an area, click a window, or ask about the whole screen…");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(invoke).toHaveBeenCalledWith("close");
   });
@@ -95,7 +95,7 @@ describe("Overlay", () => {
     expect(screen.getByText("400 × 200")).toBeInTheDocument();
     drag(layer, [[350, 220], [450, 320]]); // bottom-right corner
     expect(screen.getByText("600 × 400")).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Ask Glance"), "?{enter}");
+    await userEvent.type(screen.getByLabelText("Ask Oma AI"), "?{enter}");
     expect(invoke.mock.calls.find((c) => c[0] === "ask")![1]).toMatchObject({ rect: { x: 300, y: 240, w: 600, h: 400 } });
   });
 
@@ -103,9 +103,9 @@ describe("Overlay", () => {
     render(<Overlay />);
     await act(async () => {});
     open();
-    await userEvent.type(screen.getByLabelText("Ask Glance"), "hi{enter}");
+    await userEvent.type(screen.getByLabelText("Ask Oma AI"), "hi{enter}");
     expect(invoke.mock.calls.find((c) => c[0] === "ask")![1]).toMatchObject({ rect: null, attach: true });
-    emit("glance://claude", { session: 7, kind: "exit", text: "Not logged in" });
+    emit("oma-ai://claude", { session: 7, kind: "exit", text: "Not logged in" });
     expect(screen.getByText("Not logged in")).toBeInTheDocument();
   });
 });

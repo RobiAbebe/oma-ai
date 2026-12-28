@@ -51,16 +51,16 @@ export function Overlay() {
 
   useEffect(() => {
     const un = [
-      listen<OpenInfo>("glance://open", (e) => {
+      listen<OpenInfo>("oma-ai://open", (e) => {
         reset();
         applyTheme(e.payload.theme);
         setInfo(e.payload);
       }),
-      listen("glance://closed", () => {
+      listen("oma-ai://closed", () => {
         reset();
         setInfo(null);
       }),
-      listen<ClaudeEvent>("glance://claude", (e) => {
+      listen<ClaudeEvent>("oma-ai://claude", (e) => {
         const ev = e.payload;
         setInfo((cur) => {
           if (cur?.session !== ev.session) return cur;
