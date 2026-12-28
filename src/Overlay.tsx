@@ -3,7 +3,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnswerCard } from "./AnswerCard";
-import { type Action, AskBar } from "./AskBar";
+import { type Action, AskBar, type AskBarHandle } from "./AskBar";
 import { type Box, placeCard, toPx } from "./lib/geometry";
 import { api, type ClaudeEvent, type OpenInfo, shotUrl, type Turn } from "./lib/ipc";
 import { applyTheme } from "./lib/theme";
@@ -37,7 +37,7 @@ export function Overlay() {
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const [cardH, setCardH] = useState(240);
   const [loaded, setLoaded] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<AskBarHandle>(null);
   const session = info?.session ?? 0;
 
   const reset = () => {
@@ -130,18 +130,37 @@ export function Overlay() {
   };
 
   // Esc clears a selection that has no conversation yet, otherwise closes.
+  // Any other typing goes to the ask box, wherever the focus was.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      if (sel && turns.length === 0) {
-        setSel(null);
-      } else {
-        close();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (sel && turns.length === 0) setSel(null);
+        else close();
+        return;
+      }
+      const bar = input.current;
+      if (!bar || bar.isFocused() || e.isComposing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+        bar.focus(); // the paste then lands in the box
+      } else if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      } else if (e.key.length === 1) {
+        e.preventDefault();
+        bar.type(e.key);
+      } else if (e.key === "Backspace" || e.key === "Enter") {
+        e.preventDefault();
+        bar.focus();
       }
     };
+    // When the overlay gets the keyboard, so does the box.
+    const onFocus = () => input.current?.focus();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [sel, turns.length]);
 
   // Empty the page before the daemon hides it, so no stale frame is kept.

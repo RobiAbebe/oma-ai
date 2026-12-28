@@ -99,6 +99,26 @@ describe("Overlay", () => {
     expect(invoke.mock.calls.find((c) => c[0] === "ask")![1]).toMatchObject({ rect: { x: 300, y: 240, w: 600, h: 400 } });
   });
 
+  it("sends typing to the ask box even when it is not focused", async () => {
+    render(<Overlay />);
+    await act(async () => {});
+    open();
+    const box = screen.getByLabelText("Ask Oma AI");
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.body.focus();
+    expect(box).not.toHaveFocus();
+    fireEvent.keyDown(window, { key: "w" });
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue("w");
+    await userEvent.keyboard("hat is this?{Enter}");
+    expect(invoke.mock.calls.find((c) => c[0] === "ask")![1]).toMatchObject({ question: "what is this?" });
+
+    // Shortcuts are left alone.
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(window, { key: "c", ctrlKey: true });
+    expect(box).not.toHaveFocus();
+  });
+
   it("shows errors from Claude in the card", async () => {
     render(<Overlay />);
     await act(async () => {});

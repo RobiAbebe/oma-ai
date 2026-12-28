@@ -2069,6 +2069,7 @@ dependencies = [
  "tauri-build",
  "tempfile",
  "toml",
+ "webkit2gtk",
 ]
 
 [[package]]

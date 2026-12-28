@@ -193,6 +193,12 @@ impl OmaAi {
                 let _ = w.set_fullscreen(true);
             }
             let _ = w.set_focus();
+            // Give the page itself the keyboard, so typing reaches the ask
+            // box without a click first.
+            let _ = w.with_webview(|wv| {
+                use gtk::prelude::WidgetExt;
+                wv.inner().grab_focus();
+            });
         }
     }
 

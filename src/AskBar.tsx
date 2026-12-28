@@ -1,5 +1,5 @@
 import { ArrowUp, Globe, Languages, Lightbulb, NotebookPen, ScanText } from "lucide-react";
-import { forwardRef, useState } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 
 export type Action = "explain" | "translate" | "copy-text" | "search" | "save";
 
@@ -19,11 +19,28 @@ const actions: { id: Action; label: string; icon: typeof Globe }[] = [
   { id: "save", label: "Save", icon: NotebookPen },
 ];
 
-export const AskBar = forwardRef<HTMLInputElement, Props>(function AskBar(
+/** Lets the overlay send typing to the box from anywhere on screen. */
+export type AskBarHandle = {
+  focus: () => void;
+  /** Appends text and focuses the box, caret at the end. */
+  type: (text: string) => void;
+  isFocused: () => boolean;
+};
+
+export const AskBar = forwardRef<AskBarHandle, Props>(function AskBar(
   { hasSelection, busy, following, onAsk, onAction },
   ref,
 ) {
   const [q, setQ] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({
+    focus: () => input.current?.focus(),
+    type: (text) => {
+      setQ((cur) => cur + text);
+      input.current?.focus();
+    },
+    isFocused: () => document.activeElement === input.current,
+  }));
   const submit = () => {
     if (!q.trim() || busy) return;
     onAsk(q.trim());
@@ -55,7 +72,7 @@ export const AskBar = forwardRef<HTMLInputElement, Props>(function AskBar(
       >
         <span className="spark" aria-hidden />
         <input
-          ref={ref}
+          ref={input}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={placeholder}
